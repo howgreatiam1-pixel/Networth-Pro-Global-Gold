@@ -1271,7 +1271,7 @@ async function fetchGold(karat) {
     } catch (e) { /* trend line is optional */ }
     return { price, prev: +q.previousClose > 0 ? +q.previousClose : null, date: q.date || '', spark };
   } catch (e) {
-    if (/not found/i.test(e.message)) return { error: 'Gold: the proxy returned no price. Redeploy the Worker and test /gold/price in a browser.' };
+    if (/not found/i.test(e.message)) return { error: 'Gold: ' + e.message + '. Redeploy the Worker and test /gold/price in a browser.' };
     return { error: quoteError(e, '') };
   }
 }
