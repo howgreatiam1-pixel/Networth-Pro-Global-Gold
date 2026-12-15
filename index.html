@@ -937,6 +937,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const el = e.target;
   if (el.id === 'aTypeSel') { aqType = el.value; $('#aList').innerHTML = assetList(); return; }
+  if (el.id === 'f_karat') { fetchPriceInForm('gold'); return; }
   if (el.dataset && el.dataset.autoprice) { fetchPriceInForm(el.dataset.autoprice); return; }
   if (el.dataset.cfg) { if (!VAULT) return; VAULT.cfg = Object.assign(VAULT.cfg || {}, { [el.dataset.cfg]: ['lockMin', 'backupDays'].includes(el.dataset.cfg) ? +el.value : el.value }); save(); render(); toast('Setting saved'); return; }
   if (el.id === 'mon') { month = el.value || month; render(); return; }
@@ -1105,7 +1106,7 @@ const AF = {
 function fieldHtml(f, v) {
   const id = 'f_' + f.k;
   if (f.t === 'hidden') return `<input type="hidden" id="${id}" value="${esc(v ?? '')}">`;
-  if (f.t === 'btn') return `<div class="fld"><button type="button" class="btn sm" data-act="fetch-price" data-kind="${f.kind}">${svg('refresh', 16)}${esc(f.l)}</button></div>`;
+  if (f.t === 'btn') return `<div class="fld"><button type="button" class="btn sm" data-act="fetch-price" data-kind="${f.kind}">${svg('refresh', 16)}${esc(f.l)}</button><div id="fmsg" class="sm muted" style="margin-top:6px"></div></div>`;
   const lbl = `<label for="${id}">${esc(f.l)}</label>`;
   if (f.t === 'sel') {
     const opts = f.o.map(o => Array.isArray(o) ? o : [o, o]);
@@ -1131,18 +1132,32 @@ function openAssetPicker() {
 function openAssetForm(type, vals, onSave, onDel) {
   const fields = [{ k: 'type', t: 'hidden' }, ...AF[type]];
   openForm(`${vals.id ? 'Edit' : 'Add'} ${type}`, fields, { ...vals, type }, onSave, onDel);
+  if (type === 'Gold') setTimeout(() => fetchPriceInForm('gold'), 150);
 }
 
 async function fetchPriceInForm(kind) {
   const el = $(kind === 'mf' ? '#f_code' : kind === 'crypto' ? '#f_cgid' : kind === 'gold' ? '#f_karat' : '#f_symbol');
-  const key = el ? el.value.trim() : '';
-  if (!key) return toast(kind === 'mf' ? 'Pick a fund or enter its scheme code' : 'Enter the NSE symbol first');
-  toast('Fetching latest price…');
-  const p = await fetchPrice(kind, key, kind === 'mf' ? undefined : (($('#f_ex') && $('#f_ex').value) || 'NSE'));
-  if (p) { $('#f_price').value = p; toast('Price updated'); }
-  else toast('Price unavailable. Check the code or symbol.');
+  const key = el ? String(el.value).trim() : '';
+  const say = (t, ok) => { const m = $('#fmsg'); if (m) { m.textContent = t; m.style.color = ok ? 'var(--good)' : 'var(--bad)'; } };
+  if (!key) {
+    const hint = kind === 'mf' ? 'Pick a fund or enter its scheme code first.'
+      : kind === 'gold' ? 'Choose a purity first.'
+      : kind === 'crypto' ? 'Pick a coin from the search suggestions first.'
+      : 'Enter the symbol first.';
+    return say(hint, false);
+  }
+  say('Fetching latest price…', true);
+  const ex = (kind === 'stock' || !kind) ? (($('#f_ex') && $('#f_ex').value) || 'NSE') : undefined;
+  const r = await fetchQuote(kind, key, ex);
+  if (r && r.price > 0) {
+    $('#f_price').value = r.price;
+    const shown = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(r.price);
+    say(`Price loaded: ₹${shown}${kind === 'gold' ? ' per gram' : ''}${r.date ? ' (' + r.date + ')' : ''}`, true);
+    toast('Price loaded');
+  } else {
+    say((r && r.error) || 'Price unavailable. Check the proxy and try again.', false);
+  }
 }
-
 let lkTimer = null, lkResults = [];
 function lookupInput(inp) {
   clearTimeout(lkTimer);
