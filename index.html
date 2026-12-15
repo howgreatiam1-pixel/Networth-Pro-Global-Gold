@@ -1232,7 +1232,7 @@ function endpoint(name) {
 async function getJson(url) {
   let r;
   try { r = await fetch(url, { headers: { Accept: 'application/json' } }); }
-  catch (e) { throw new Error('Could not reach the proxy. Check the Proxy URL, and that ALLOW_ORIGIN matches this site exactly.'); }
+  catch (e) { throw new Error('Could not reach the proxy. In Cloudflare, set ALLOW_ORIGIN to exactly ' + location.origin + ' and deploy the Worker again.'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
   return j;
